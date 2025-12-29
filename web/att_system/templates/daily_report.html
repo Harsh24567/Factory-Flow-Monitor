@@ -1,0 +1,230 @@
+{% extends "base.html" %}
+
+{% block title %}Daily Report - Factory Attendance{% endblock %}
+
+{% block content %}
+<!-- Page Header -->
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap">
+    <div>
+        <h1 class="page-title">
+            <i class="bi bi-file-earmark-text"></i> Daily Attendance Report
+        </h1>
+        <p class="page-subtitle">{{ current_date }}</p>
+    </div>
+    <div>
+        <a href="/api/export/today" class="btn btn-export btn-lg">
+            <i class="bi bi-download"></i> Export CSV
+        </a>
+    </div>
+</div>
+
+<!-- Summary Stats -->
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="summary-card card">
+            <div class="card-body text-center py-3">
+                <div class="card-value text-primary" id="totalLogged">-</div>
+                <div class="card-label">Total Logged</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="summary-card card">
+            <div class="card-body text-center py-3">
+                <div class="card-value text-success" id="completed">-</div>
+                <div class="card-label">Completed Shifts</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="summary-card card">
+            <div class="card-body text-center py-3">
+                <div class="card-value text-warning" id="stillActive">-</div>
+                <div class="card-label">Still Active</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="summary-card card">
+            <div class="card-body text-center py-3">
+                <div class="card-value text-info" id="avgDuration">-</div>
+                <div class="card-label">Avg Duration</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Daily Logs Table -->
+<div class="data-table">
+    <div class="table-header">
+        <h5><i class="bi bi-clock-history"></i> Today's Attendance Logs</h5>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover" id="logsTable">
+            <thead>
+                <tr>
+                    <th><i class="bi bi-person"></i> Operator Name</th>
+                    <th><i class="bi bi-building"></i> Department</th>
+                    <th><i class="bi bi-box-arrow-in-right"></i> First IN</th>
+                    <th><i class="bi bi-box-arrow-right"></i> Last OUT</th>
+                    <th><i class="bi bi-stopwatch"></i> Total Duration</th>
+                    <th><i class="bi bi-check-circle"></i> Status</th>
+                </tr>
+            </thead>
+            <tbody id="logsTableBody">
+                <tr>
+                    <td colspan="6" class="text-center py-4">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">Loading...</span>
+                        </div>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+/**
+ * Daily Report JavaScript
+ * - Fetches today's attendance logs from API
+ * - Calculates summary statistics
+ */
+
+/**
+ * Format datetime string for display
+ */
+function formatTime(datetimeStr) {
+    if (!datetimeStr) return '-';
+    try {
+        const date = new Date(datetimeStr);
+        return date.toLocaleTimeString('en-US', { 
+            hour: '2-digit', 
+            minute: '2-digit',
+            hour12: true 
+        });
+    } catch (e) {
+        return datetimeStr;
+    }
+}
+
+/**
+ * Format duration in minutes
+ */
+function formatDuration(minutes) {
+    if (!minutes && minutes !== 0) return '-';
+    const hours = Math.floor(minutes / 60);
+    const mins = minutes % 60;
+    
+    if (hours > 0) {
+        return `${hours}h ${mins}m`;
+    }
+    return `${mins}m`;
+}
+
+/**
+ * Escape HTML to prevent XSS
+ */
+function escapeHtml(text) {
+    if (!text) return '';
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+
+/**
+ * Fetch and display today's logs
+ */
+async function fetchTodayLogs() {
+    try {
+        const response = await fetch('/api/logs/today');
+        const data = await response.json();
+        
+        const tbody = document.getElementById('logsTableBody');
+        
+        // Calculate statistics
+        let completedCount = 0;
+        let stillActiveCount = 0;
+        let totalDuration = 0;
+        let durationCount = 0;
+        
+        data.forEach(log => {
+            if (log.last_out) {
+                completedCount++;
+                if (log.total_minutes) {
+                    totalDuration += log.total_minutes;
+                    durationCount++;
+                }
+            } else {
+                stillActiveCount++;
+            }
+        });
+        
+        // Update summary cards
+        document.getElementById('totalLogged').textContent = data.length;
+        document.getElementById('completed').textContent = completedCount;
+        document.getElementById('stillActive').textContent = stillActiveCount;
+        document.getElementById('avgDuration').textContent = durationCount > 0 
+            ? formatDuration(Math.round(totalDuration / durationCount))
+            : '-';
+        
+        // Build table rows
+        if (data.length === 0) {
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="6">
+                        <div class="empty-state">
+                            <i class="bi bi-inbox"></i>
+                            <h5>No Logs Today</h5>
+                            <p>No attendance records for today.</p>
+                        </div>
+                    </td>
+                </tr>
+            `;
+        } else {
+            tbody.innerHTML = data.map(log => {
+                const isComplete = log.last_out !== null;
+                const statusBadge = isComplete 
+                    ? '<span class="badge bg-success"><i class="bi bi-check"></i> Complete</span>'
+                    : '<span class="badge bg-warning text-dark"><i class="bi bi-clock"></i> Active</span>';
+                
+                return `
+                    <tr>
+                        <td><strong>${escapeHtml(log.full_name)}</strong></td>
+                        <td>
+                            <span class="badge bg-secondary">${escapeHtml(log.department || '-')}</span>
+                        </td>
+                        <td>${formatTime(log.first_in)}</td>
+                        <td>${formatTime(log.last_out)}</td>
+                        <td>
+                            <strong>${formatDuration(log.total_minutes)}</strong>
+                        </td>
+                        <td>${statusBadge}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+    } catch (error) {
+        console.error('Error fetching logs:', error);
+        document.getElementById('logsTableBody').innerHTML = `
+            <tr>
+                <td colspan="6">
+                    <div class="empty-state">
+                        <i class="bi bi-exclamation-triangle"></i>
+                        <h5>Error Loading Data</h5>
+                        <p>Could not connect to the server.</p>
+                    </div>
+                </td>
+            </tr>
+        `;
+    }
+}
+
+// Initialize
+document.addEventListener('DOMContentLoaded', function() {
+    fetchTodayLogs();
+});
+</script>
+{% endblock %}

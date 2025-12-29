@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Factory Attendance Dashboard{% endblock %}</title>
+    
+    <!-- Bootstrap 5 CSS (CDN) -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    
+    <!-- Bootstrap Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    
+    <style>
+        /* =================================================================
+           INDUSTRIAL THEME - High Contrast, Factory-Ready
+           ================================================================= */
+        
+        :root {
+            --factory-dark: #1a1a2e;
+            --factory-blue: #16213e;
+            --factory-accent: #0f3460;
+            --factory-highlight: #e94560;
+            --factory-success: #00b894;
+            --factory-warning: #fdcb6e;
+            --factory-text: #2d3436;
+            --factory-light: #f8f9fa;
+            --factory-border: #dee2e6;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f6f9;
+            color: var(--factory-text);
+            font-size: 16px;
+        }
+        
+        /* NAVIGATION */
+        .navbar {
+            background-color: var(--factory-dark) !important;
+            padding: 1rem 2rem;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+        }
+        
+        .navbar-brand {
+            font-size: 1.5rem;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+        }
+        
+        .navbar-brand i {
+            color: var(--factory-highlight);
+        }
+        
+        .nav-link {
+            font-size: 1.1rem;
+            font-weight: 500;
+            padding: 0.5rem 1.5rem !important;
+            border-radius: 4px;
+            transition: background-color 0.2s;
+        }
+        
+        .nav-link:hover {
+            background-color: rgba(255,255,255,0.1);
+        }
+        
+        .nav-link.active {
+            background-color: var(--factory-accent) !important;
+        }
+        
+        /* MAIN CONTENT */
+        .main-content {
+            padding: 2rem;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        
+        .page-header {
+            margin-bottom: 2rem;
+            padding-bottom: 1rem;
+            border-bottom: 3px solid var(--factory-dark);
+        }
+        
+        .page-title {
+            font-size: 2rem;
+            font-weight: 700;
+            color: var(--factory-dark);
+            margin-bottom: 0.25rem;
+        }
+        
+        .page-subtitle {
+            color: #6c757d;
+            font-size: 1.1rem;
+        }
+        
+        /* SUMMARY CARDS */
+        .summary-card {
+            background: white;
+            border: none;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        
+        .summary-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+        }
+        
+        .summary-card .card-body {
+            padding: 1.5rem;
+        }
+        
+        .summary-card .card-icon {
+            font-size: 2.5rem;
+            margin-bottom: 0.5rem;
+        }
+        
+        .summary-card .card-value {
+            font-size: 2.5rem;
+            font-weight: 700;
+            line-height: 1;
+        }
+        
+        .summary-card .card-label {
+            font-size: 1rem;
+            color: #6c757d;
+            margin-top: 0.5rem;
+        }
+        
+        .card-active {
+            border-left: 5px solid var(--factory-success);
+        }
+        
+        .card-active .card-icon,
+        .card-active .card-value {
+            color: var(--factory-success);
+        }
+        
+        .card-total {
+            border-left: 5px solid var(--factory-accent);
+        }
+        
+        .card-total .card-icon,
+        .card-total .card-value {
+            color: var(--factory-accent);
+        }
+        
+        .card-date {
+            border-left: 5px solid var(--factory-warning);
+        }
+        
+        .card-date .card-icon {
+            color: var(--factory-warning);
+        }
+        
+        .card-date .card-value {
+            font-size: 1.5rem;
+            color: var(--factory-text);
+        }
+        
+        /* TABLES */
+        .data-table {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            overflow: hidden;
+        }
+        
+        .table-header {
+            background-color: var(--factory-dark);
+            color: white;
+            padding: 1rem 1.5rem;
+        }
+        
+        .table-header h5 {
+            margin: 0;
+            font-weight: 600;
+        }
+        
+        .table {
+            margin-bottom: 0;
+            font-size: 1.05rem;
+        }
+        
+        .table thead th {
+            background-color: var(--factory-blue);
+            color: white;
+            font-weight: 600;
+            padding: 1rem;
+            border: none;
+            text-transform: uppercase;
+            font-size: 0.9rem;
+            letter-spacing: 0.5px;
+        }
+        
+        .table tbody td {
+            padding: 1rem;
+            vertical-align: middle;
+            border-color: var(--factory-border);
+        }
+        
+        .table tbody tr:hover {
+            background-color: #f8f9fa;
+        }
+        
+        /* STATUS BADGES */
+        .badge-active {
+            background-color: var(--factory-success);
+            font-size: 0.9rem;
+            padding: 0.4rem 0.8rem;
+        }
+        
+        .badge-inactive {
+            background-color: #6c757d;
+            font-size: 0.9rem;
+            padding: 0.4rem 0.8rem;
+        }
+        
+        /* BUTTONS */
+        .btn-factory {
+            background-color: var(--factory-dark);
+            color: white;
+            padding: 0.6rem 1.5rem;
+            font-weight: 500;
+            border: none;
+        }
+        
+        .btn-factory:hover {
+            background-color: var(--factory-blue);
+            color: white;
+        }
+        
+        .btn-export {
+            background-color: var(--factory-success);
+            color: white;
+            padding: 0.6rem 1.5rem;
+            font-weight: 500;
+            border: none;
+        }
+        
+        .btn-export:hover {
+            background-color: #00a186;
+            color: white;
+        }
+        
+        /* REFRESH INDICATOR */
+        .refresh-indicator {
+            background-color: var(--factory-accent);
+            color: white;
+            padding: 0.5rem 1rem;
+            border-radius: 4px;
+            font-size: 0.9rem;
+        }
+        
+        .refresh-indicator i {
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        
+        /* EMPTY STATE */
+        .empty-state {
+            text-align: center;
+            padding: 3rem;
+            color: #6c757d;
+        }
+        
+        .empty-state i {
+            font-size: 4rem;
+            margin-bottom: 1rem;
+            opacity: 0.5;
+        }
+        
+        /* FOOTER */
+        .footer {
+            text-align: center;
+            padding: 1.5rem;
+            color: #6c757d;
+            font-size: 0.9rem;
+            margin-top: 2rem;
+        }
+        
+        /* LOADING OVERLAY */
+        .loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(255,255,255,0.9);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+        }
+        
+        .loading-overlay.hidden {
+            display: none;
+        }
+    </style>
+    
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar navbar-expand-lg navbar-dark">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="/">
+                <i class="bi bi-building-gear"></i> Factory Attendance
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item">
+                        <a class="nav-link {% if request.path == '/' %}active{% endif %}" href="/">
+                            <i class="bi bi-speedometer2"></i> Dashboard
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link {% if request.path == '/daily-report' %}active{% endif %}" href="/daily-report">
+                            <i class="bi bi-file-earmark-text"></i> Daily Report
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+    
+    <!-- Main Content -->
+    <main class="main-content">
+        {% block content %}{% endblock %}
+    </main>
+    
+    <!-- Footer -->
+    <footer class="footer">
+        <p>&copy; {{ current_year if current_year else '2024' }} Factory Attendance System | Industrial Grade Dashboard</p>
+    </footer>
+    
+    <!-- Bootstrap 5 JS (CDN) -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

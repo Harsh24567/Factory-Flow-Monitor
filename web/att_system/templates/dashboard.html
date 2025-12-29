@@ -1,0 +1,272 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Factory Attendance{% endblock %}
+
+{% block content %}
+<!-- Page Header -->
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap">
+    <div>
+        <h1 class="page-title">
+            <i class="bi bi-speedometer2"></i> Factory Attendance Dashboard
+        </h1>
+        <p class="page-subtitle">Real-time monitoring of operator attendance</p>
+    </div>
+    <div class="refresh-indicator" id="refreshIndicator">
+        <i class="bi bi-arrow-repeat"></i> Auto-refresh: <span id="countdown">10</span>s
+    </div>
+</div>
+
+<!-- Summary Cards -->
+<div class="row g-4 mb-4">
+    <!-- Active Operators -->
+    <div class="col-md-4">
+        <div class="summary-card card-active card h-100">
+            <div class="card-body text-center">
+                <div class="card-icon">
+                    <i class="bi bi-person-check-fill"></i>
+                </div>
+                <div class="card-value" id="activeCount">{{ active_count }}</div>
+                <div class="card-label">Active Operators</div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Total Operators -->
+    <div class="col-md-4">
+        <div class="summary-card card-total card h-100">
+            <div class="card-body text-center">
+                <div class="card-icon">
+                    <i class="bi bi-people-fill"></i>
+                </div>
+                <div class="card-value" id="totalCount">{{ total_count }}</div>
+                <div class="card-label">Total Operators</div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Current Date -->
+    <div class="col-md-4">
+        <div class="summary-card card-date card h-100">
+            <div class="card-body text-center">
+                <div class="card-icon">
+                    <i class="bi bi-calendar3"></i>
+                </div>
+                <div class="card-value" id="currentDate">{{ current_date }}</div>
+                <div class="card-label">Current Time: <span id="currentTime">{{ current_time }}</span></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<div class="card text-center">
+  <div class="card-body">
+    <h5 class="card-title">Current Occupancy</h5>
+    <h1 id="occupancy">--</h1>
+  </div>
+</div>
+
+<script>
+setInterval(() => {
+  fetch("/api/occupancy")
+    .then(res => res.json())
+    .then(data => {
+      document.getElementById("occupancy").innerText = data.occupancy;
+    });
+}, 3000);
+</script>
+
+
+
+<!-- Active Operators Table -->
+<div class="data-table">
+    <div class="table-header d-flex justify-content-between align-items-center">
+        <h5><i class="bi bi-table"></i> Currently Active Operators</h5>
+        <span class="badge bg-light text-dark" id="tableCount">Loading...</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover" id="activeTable">
+            <thead>
+                <tr>
+                    <th><i class="bi bi-person"></i> Name</th>
+                    <th><i class="bi bi-building"></i> Department</th>
+                    <th><i class="bi bi-clock"></i> IN Time</th>
+                    <th><i class="bi bi-hourglass-split"></i> Duration</th>
+                </tr>
+            </thead>
+            <tbody id="activeTableBody">
+                <tr>
+                    <td colspan="4" class="text-center py-4">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">Loading...</span>
+                        </div>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+/**
+ * Dashboard JavaScript
+ * - Fetches active operators from API
+ * - Auto-refreshes every 10 seconds
+ * - Updates countdown timer
+ */
+
+const REFRESH_INTERVAL = 10; // seconds
+let countdown = REFRESH_INTERVAL;
+
+/**
+ * Format datetime string for display
+ */
+function formatTime(datetimeStr) {
+    if (!datetimeStr) return '-';
+    try {
+        const date = new Date(datetimeStr);
+        return date.toLocaleTimeString('en-US', { 
+            hour: '2-digit', 
+            minute: '2-digit',
+            hour12: true 
+        });
+    } catch (e) {
+        return datetimeStr;
+    }
+}
+
+/**
+ * Calculate duration from in_time to now
+ */
+function calculateDuration(inTimeStr) {
+    if (!inTimeStr) return '-';
+    try {
+        const inTime = new Date(inTimeStr);
+        const now = new Date();
+        const diffMs = now - inTime;
+        const diffMins = Math.floor(diffMs / 60000);
+        const hours = Math.floor(diffMins / 60);
+        const mins = diffMins % 60;
+        
+        if (hours > 0) {
+            return `${hours}h ${mins}m`;
+        }
+        return `${mins}m`;
+    } catch (e) {
+        return '-';
+    }
+}
+
+/**
+ * Fetch and display active operators
+ */
+async function fetchActiveOperators() {
+    try {
+        const response = await fetch('/api/status');
+        const data = await response.json();
+        
+        const tbody = document.getElementById('activeTableBody');
+        const tableCount = document.getElementById('tableCount');
+        const activeCount = document.getElementById('activeCount');
+        
+        // Update active count
+        activeCount.textContent = data.length;
+        tableCount.textContent = `${data.length} operator${data.length !== 1 ? 's' : ''}`;
+        
+        // Build table rows
+        if (data.length === 0) {
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="4">
+                        <div class="empty-state">
+                            <i class="bi bi-inbox"></i>
+                            <h5>No Active Operators</h5>
+                            <p>No operators are currently clocked in.</p>
+                        </div>
+                    </td>
+                </tr>
+            `;
+        } else {
+            tbody.innerHTML = data.map(op => `
+                <tr>
+                    <td>
+                        <strong>${escapeHtml(op.full_name)}</strong>
+                    </td>
+                    <td>
+                        <span class="badge bg-secondary">${escapeHtml(op.department || '-')}</span>
+                    </td>
+                    <td>${formatTime(op.in_time)}</td>
+                    <td>
+                        <span class="badge badge-active">${calculateDuration(op.in_time)}</span>
+                    </td>
+                </tr>
+            `).join('');
+        }
+    } catch (error) {
+        console.error('Error fetching active operators:', error);
+        document.getElementById('activeTableBody').innerHTML = `
+            <tr>
+                <td colspan="4">
+                    <div class="empty-state">
+                        <i class="bi bi-exclamation-triangle"></i>
+                        <h5>Error Loading Data</h5>
+                        <p>Could not connect to the server.</p>
+                    </div>
+                </td>
+            </tr>
+        `;
+    }
+}
+
+/**
+ * Escape HTML to prevent XSS
+ */
+function escapeHtml(text) {
+    if (!text) return '';
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+
+/**
+ * Update current time display
+ */
+function updateTime() {
+    const timeSpan = document.getElementById('currentTime');
+    const now = new Date();
+    timeSpan.textContent = now.toLocaleTimeString('en-US', {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: true
+    });
+}
+
+/**
+ * Update countdown display
+ */
+function updateCountdown() {
+    const countdownSpan = document.getElementById('countdown');
+    countdown--;
+    
+    if (countdown <= 0) {
+        countdown = REFRESH_INTERVAL;
+        fetchActiveOperators();
+    }
+    
+    countdownSpan.textContent = countdown;
+}
+
+// Initialize
+document.addEventListener('DOMContentLoaded', function() {
+    // Initial fetch
+    fetchActiveOperators();
+    
+    // Set up intervals
+    setInterval(updateCountdown, 1000);
+    setInterval(updateTime, 1000);
+});
+</script>
+{% endblock %}

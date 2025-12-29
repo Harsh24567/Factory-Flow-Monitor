@@ -1,0 +1,37 @@
+system:
+  name: "Factory Operator Tracking System"
+  version: "1.0.0"
+  debug: true
+  log_level: "INFO"
+  
+camera:
+  source: 0  # 0 for default camera, or use video file path for testing
+  width: 640
+  height: 480
+  fps: 10
+  rotation: 0  # degrees, if camera is rotated
+  
+detection:
+  marker_type: "aruco"  
+  aruco_dict: "DICT_6X6_250"
+  detection_interval: 1.0  # seconds between detections
+  confidence_threshold: 0.8
+  min_badge_size: 50  # pixels
+  
+attendance:
+  debounce_time: 3  # seconds between same operator detections
+  min_entry_duration: 30  # seconds, minimum to count as attendance
+  auto_timeout_minutes: 5  # auto log OUT if no movement
+  
+database:
+  path: "/home/pi/attendance.db"
+  backup_interval: 24  # hours between backups
+  
+web_server:
+  host: "0.0.0.0"
+  port: 5000
+  debug: true
+  
+operators:
+  total_allowed: 100
+  shift_patterns: ["Morning", "Evening", "Night"]
