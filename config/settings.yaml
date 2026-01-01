@@ -5,28 +5,28 @@ system:
   log_level: "INFO"
   
 camera:
-  source: 0  # 0 for default camera, or use video file path for testing
+  source: 0  
   width: 640
   height: 480
   fps: 10
-  rotation: 0  # degrees, if camera is rotated
+  rotation: 0  
   
 detection:
   marker_type: "aruco"  
   aruco_dict: "DICT_6X6_250"
-  detection_interval: 1.0  # seconds between detections
+  detection_interval: 1.0  
   confidence_threshold: 0.8
-  min_badge_size: 50  # pixels
+  min_badge_size: 50  
   
 attendance:
-  debounce_time: 3  # seconds between same operator detections
-  min_entry_duration: 30  # seconds, minimum to count as attendance
-  auto_timeout_minutes: 5  # auto log OUT if no movement
-  
+  debounce_time: 3  
+  min_entry_duration: 30  
+  auto_timeout_minutes: 5 
+
 database:
-  path: "/home/pi/attendance.db"
-  backup_interval: 24  # hours between backups
-  
+  path: "C:/Users/harsh/factory_attendance_system/attendance.db"
+  backup_interval: 24  
+
 web_server:
   host: "0.0.0.0"
   port: 5000

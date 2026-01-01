@@ -22,7 +22,6 @@ logging.basicConfig(
 
 logger = logging.getLogger(__name__)
 
-
 class FactoryAttendanceSystem:
 
     def __init__(self, config_path="config/settings.yaml"):
@@ -31,14 +30,37 @@ class FactoryAttendanceSystem:
         self.setup_database()
         self.setup_camera()
         self.setup_detector()
+
         self.person_detector = PersonDetector()
 
         self.active_operators = {}
         self.last_detection_time = {}
 
+        self.current_person_count = 0
+
         self.running = True
         logger.info("System initialized successfully")
 
+    def update_system_state(self, key, value):
+        """
+        Safe system_state update (works with or without updated_at column)
+        """
+        try:
+            cur = self.db.cursor()
+            try:
+                cur.execute(
+                    "UPDATE system_state SET value=?, updated_at=CURRENT_TIMESTAMP WHERE key=?",
+                    (int(value), key)
+                )
+            except sqlite3.OperationalError:
+                # fallback if updated_at column doesn't exist
+                cur.execute(
+                    "UPDATE system_state SET value=? WHERE key=?",
+                    (int(value), key)
+                )
+            self.db.commit()
+        except sqlite3.Error as e:
+            logger.error(f"State update error ({key}): {e}")
 
     def load_config(self, path):
         try:
@@ -59,13 +81,13 @@ class FactoryAttendanceSystem:
         for d in ["logs", "snapshots", "backups"]:
             Path(d).mkdir(exist_ok=True)
 
-
     def setup_database(self):
-        db_path = self.config["database"]["path"]
+        BASE_DIR = Path(__file__).resolve().parents[1]
+        db_path = BASE_DIR / self.config["database"]["path"]
+
         self.db = sqlite3.connect(db_path, check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         logger.info(f"Database connected: {db_path}")
-
 
     def setup_camera(self):
         cam_cfg = self.config["camera"]
@@ -91,6 +113,7 @@ class FactoryAttendanceSystem:
             self.aruco_dict, self.aruco_params
         )
         logger.info("ArUco detector initialized")
+
 
     def detect_markers(self, frame):
         gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
@@ -151,6 +174,7 @@ class FactoryAttendanceSystem:
         )
         self.db.commit()
 
+        self.update_system_state("active_badges", len(self.active_operators))
 
     def draw_ui(self, frame, detections):
         if detections:
@@ -160,7 +184,6 @@ class FactoryAttendanceSystem:
                 np.array([[d["id"]] for d in detections])
             )
 
-        # Badge-based attendance
         cv2.putText(
             frame,
             f"Active (Badges): {len(self.active_operators)}",
@@ -171,7 +194,6 @@ class FactoryAttendanceSystem:
             2
         )
 
-        # Person-based occupancy
         cv2.putText(
             frame,
             f"Count (Persons): {self.current_person_count}",
@@ -181,9 +203,8 @@ class FactoryAttendanceSystem:
             (255, 0, 0),
             2
         )
+
         cv2.imshow("Factory Attendance System", frame)
-
-
 
     def run(self):
         last_detect = 0
@@ -193,60 +214,35 @@ class FactoryAttendanceSystem:
 
         try:
             while self.running:
-
-                # -------------------------------------------------
-                # 1. Read camera frame
-                # -------------------------------------------------
                 ret, frame = self.cap.read()
                 if not ret:
-                    logger.warning("Camera frame not received")
                     time.sleep(0.1)
                     continue
-
-                # -------------------------------------------------
-                # 2. Person detection (continuous, no identity)
-                # -------------------------------------------------
                 try:
                     count, _ = self.person_detector.detect(frame)
                     self.current_person_count = count
+                    self.update_system_state("occupancy", count)
                 except Exception as e:
                     logger.error(f"Person detection error (ignored): {e}")
 
-                detections = []
-
-                # -------------------------------------------------
-                # 3. Badge detection (event-based)
-                # -------------------------------------------------
                 now = time.time()
                 if now - last_detect >= interval:
-                    try:
-                        detections = self.detect_markers(frame)
-                        for d in detections:
-                            self.process_detection(d["id"], d["center"])
-                    except Exception as e:
-                        logger.error(f"Badge detection error (ignored): {e}")
-
+                    detections = self.detect_markers(frame)
+                    for d in detections:
+                        self.process_detection(d["id"], d["center"])
                     last_detect = now
+                else:
+                    detections = []
 
-                # -------------------------------------------------
-                # 4. UI
-                # -------------------------------------------------
                 self.draw_ui(frame, detections)
 
-                # -------------------------------------------------
-                # 5. Exit key
-                # -------------------------------------------------
                 if cv2.waitKey(10) & 0xFF == ord("q"):
-                    logger.info("Exit requested by user")
                     break
 
         except Exception:
             logger.exception("Fatal loop error")
-
         finally:
             self.cleanup()
-
-
 
 
     def cleanup(self):
